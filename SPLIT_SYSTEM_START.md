@@ -1,39 +1,39 @@
 # Start borrower and lender systems separately
 
-Run the matching script on each Windows system. The scripts start the side-specific databases' Java services and frontends, expose HTTP and FIX listeners on `0.0.0.0`, and configure the remote counterparty endpoints from `--ip`.
+The lender system hosts the centralized Lendora account service, Lendora UI, BorrowDesk and LendDesk. The borrower system starts only borrower backend components and reaches the lender-hosted account service through `--ip`.
 
 ## Shared infrastructure
 
-- Start PostgreSQL on port `5432` on both systems. Create the databases for the services running on that system.
+- Start PostgreSQL on port `5432` on both systems.
+- Create `lendora_db` and all lender databases on the lender system.
+- Create all borrower databases on the borrower system.
 - Start one shared Kafka broker and expose it on port `9092`.
-- Open Windows Firewall ports `8080`-`8085`, `9876`, and Kafka `9092` as needed.
-- The lender FIX adapter listens for the borrower session on `9876`; the borrower FIX adapter connects to the lender IP.
-
-## Borrower system
-
-```cmd
-start-borrower.cmd --ip <LENDER_SYSTEM_IP> --kafka-ip <KAFKA_SYSTEM_IP>
-```
-
-Starts:
-- Market data on `8080`
-- Borrower FIX adapter on `8082`
-- Borrower service on `8081`
-- BorrowDesk on `5173`
+- Open Windows Firewall ports `8080`-`8086`, `5173`-`5176`, `9876`, and Kafka `9092`.
 
 ## Lender system
+
+Run the lender launcher first. It generates and stores a shared provisioning key and hosts the account service:
 
 ```cmd
 start-lender.cmd --ip <BORROWER_SYSTEM_IP> --kafka-ip <KAFKA_SYSTEM_IP>
 ```
 
-Starts:
-- Market data on `8080`
-- Lender FIX adapter on `8083`
-- Lender service on `8084`
-- Lifecycle service on `8085`
-- LendDesk on `5175`
+The lender launcher prints/uses the generated key. Copy the same key into the borrower command:
 
-`--kafka-ip` is optional and defaults to `localhost`. If Kafka and the services all run on one of the two machines, set `--kafka-ip` to that machine's IP from the other machine.
+```cmd
+start-borrower.cmd --ip <LENDER_SYSTEM_IP> --kafka-ip <KAFKA_SYSTEM_IP> --lendora-key <SHARED_KEY>
+```
 
-Both scripts use the demo setting `lendora.auth-enabled=false`. Use `start-lendora.cmd` for authenticated Lendora operation.
+Lender-system URLs:
+- Lendora: `http://<LENDER_SYSTEM_IP>:5176`
+- BorrowDesk: `http://<LENDER_SYSTEM_IP>:5173`
+- LendDesk: `http://<LENDER_SYSTEM_IP>:5175`
+- Lendora account API: `http://<LENDER_SYSTEM_IP>:8086`
+
+The lender launcher starts Lendora account service `8086`, lender service `8084`, lender FIX adapter `8083`, lifecycle `8085`, market data `8080`, and all three authenticated frontends.
+
+## Borrower system
+
+The borrower launcher starts market data `8080`, borrower service `8081`, and borrower FIX adapter `8082`. It does not start a separate account database or account service.
+
+Both sides must use the same `--lendora-key` value. Both sides must also use the same Kafka broker IP through `--kafka-ip`.
