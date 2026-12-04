@@ -51,7 +51,8 @@ public class LendoraAccessConfig implements WebMvcConfigurer {
             if (
               !Set.of("GET", "HEAD").contains(req.getMethod()) &&
               origin != null &&
-              !origins.contains(origin)
+              !origins.contains(origin) &&
+              !origins.contains("*")
             ) throw new ResponseStatusException(
               HttpStatus.FORBIDDEN,
               "Request origin is not allowed"

@@ -55,7 +55,8 @@ public class ApplicationConfig implements WebMvcConfigurer {
             if (
               !Set.of("GET", "HEAD", "OPTIONS").contains(req.getMethod()) &&
               origin != null &&
-              !Arrays.asList(origins).contains(origin)
+              !Arrays.asList(origins).contains(origin) &&
+              !Arrays.asList(origins).contains("*")
             ) throw new ResponseStatusException(
               HttpStatus.FORBIDDEN,
               "Request origin is not allowed."
