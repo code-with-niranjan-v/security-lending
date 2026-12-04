@@ -39,4 +39,15 @@ The borrower launcher starts market data `8080`, borrower service `8081`, and bo
 
 Both sides must use the same `--lendora-key` value. Both sides must also use the same Kafka broker IP through `--kafka-ip`.
 
+## FIX sequence mismatch recovery
+
+If the lender or borrower log reports `MsgSeqNum too low` or `MsgSeqNum too high`, stop both FIX adapter windows first. Then run the matching reset command on each system:
+
+```cmd
+reset-fix-session.cmd lender
+reset-fix-session.cmd borrower
+```
+
+Start the lender adapter and wait for it to listen, then start the borrower adapter. This resets only persisted QuickFIX/J sequence stores; it does not delete PostgreSQL databases or Kafka/outbox records. Pending application messages can then be retried through the logged-on session.
+
 `--lender-ip` sets the external IP used in Lendora, BorrowDesk and LendDesk URLs. It is optional and defaults to `localhost`. Pass the lender system's LAN IP, for example `--lender-ip 10.4.4.140`, when a borrower or another computer must open the websites.
