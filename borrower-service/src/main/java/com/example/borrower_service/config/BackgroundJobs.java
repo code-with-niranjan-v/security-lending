@@ -44,6 +44,16 @@ public class BackgroundJobs {
         }
     }
 
+    @Scheduled(initialDelayString = "${borrower.market-import-initial-delay-ms:5000}", fixedDelayString = "${borrower.market-import-poll-ms:300000}")
+    public void importSecurities() {
+        try {
+            int imported = market.importSecurities();
+            log.info("Imported or refreshed {} securities from centralized market data", imported);
+        } catch (Exception e) {
+            log.warn("Centralized security import failed: {}", e.getMessage());
+        }
+    }
+
     @Scheduled(fixedDelayString = "${borrower.market-poll-ms:60000}")
     public void prices() {
         for (var s :
