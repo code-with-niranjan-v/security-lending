@@ -19,3 +19,17 @@ if (pageUrl.hostname === "127.0.0.1" && accountUrl.hostname === "localhost") {
     </StrictMode>,
   );
 }
+
+if (globalThis.crypto === undefined) {
+  Object.defineProperty(globalThis, "crypto", { configurable: true, value: {} });
+}
+if (globalThis.crypto.randomUUID === undefined) {
+  Object.defineProperty(globalThis.crypto, "randomUUID", {
+    configurable: true,
+    value: function randomUUIDFallback() {
+      const timestamp = Date.now().toString(16).padStart(12, "0");
+      const counter = (Date.now() % 65536).toString(16).padStart(4, "0");
+      return `${timestamp.slice(0, 8)}-${timestamp.slice(8)}-4000-8000-${counter.padStart(12, "0")}`;
+    },
+  });
+}

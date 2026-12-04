@@ -7,6 +7,7 @@ $ArgumentList = @($args)
 
 $ErrorActionPreference = 'Stop'
 $Ip = ''
+$LenderIp = 'localhost'
 $KafkaIp = 'localhost'
 $LendoraKey = $env:LENDORA_PROVISIONING_KEY
 
@@ -14,6 +15,9 @@ for ($i = 0; $i -lt $ArgumentList.Count; $i++) {
     if ($ArgumentList[$i] -match '^(-{1,2}|/)(ip)$') {
         if ($i + 1 -ge $ArgumentList.Count) { throw 'Missing value for --ip.' }
         $Ip = $ArgumentList[$i + 1]; $i++
+    } elseif ($ArgumentList[$i] -match '^(-{1,2}|/)(lender-ip)$') {
+        if ($i + 1 -ge $ArgumentList.Count) { throw 'Missing value for --lender-ip.' }
+        $LenderIp = $ArgumentList[$i + 1]; $i++
     } elseif ($ArgumentList[$i] -match '^(-{1,2}|/)(kafka-ip)$') {
         if ($i + 1 -ge $ArgumentList.Count) { throw 'Missing value for --kafka-ip.' }
         $KafkaIp = $ArgumentList[$i + 1]; $i++
@@ -21,7 +25,7 @@ for ($i = 0; $i -lt $ArgumentList.Count; $i++) {
         if ($i + 1 -ge $ArgumentList.Count) { throw 'Missing value for --lendora-key.' }
         $LendoraKey = $ArgumentList[$i + 1]; $i++
     } elseif ($ArgumentList[$i] -match '^(-{1,2}|/)(help|\?)$') {
-        Write-Host 'Usage: start-lender.cmd --ip <borrower-system-ip> [--kafka-ip <kafka-ip>] [--lendora-key <shared-key>]'
+        Write-Host 'Usage: start-lender.cmd --ip <borrower-system-ip> [--lender-ip <lender-public-ip>] [--kafka-ip <kafka-ip>] [--lendora-key <shared-key>]'
         exit 0
     }
 }
@@ -107,17 +111,28 @@ $env:LENDORA_AUTH_ENABLED = 'true'
 $env:LENDORA_AUTH_URL = 'http://localhost:8086'
 $env:LENDORA_LENDER_SERVICE_URL = 'http://localhost:8084'
 $env:LENDORA_BORROWER_SERVICE_URL = 'http://' + $Ip + ':8081'
-$LenderAddress = Get-LocalIPv4
-$env:LENDORA_ALLOWED_ORIGINS = 'http://' + $LenderAddress + ':5173,http://' + $LenderAddress + ':5175,http://' + $LenderAddress + ':5176,http://' + $Ip + ':5173,http://' + $Ip + ':5176,http://localhost:5173,http://localhost:5175,http://localhost:5176'
+$env:LENDORA_ALLOWED_ORIGINS = 'http://' + $LenderIp + ':5173,http://' + $LenderIp + ':5175,http://' + $LenderIp + ':5176,http://' + $Ip + ':5173,http://' + $Ip + ':5176,http://localhost:5173,http://localhost:5175,http://localhost:5176'
+
+$env:BORROWER_SERVICE_URL = 'http://' + $Ip + ':8081'
+$env:LENDER_SERVICE_URL = 'http://127.0.0.1:8084'
+$env:LIFECYCLE_SERVICE_URL = 'http://127.0.0.1:8085'
+$env:MARKET_DATA_SERVICE_URL = 'http://127.0.0.1:8080'
+$env:LENDORA_SERVICE_URL = 'http://127.0.0.1:8086'
+$env:BORROWER_FIX_ADAPTER_URL = 'http://' + $Ip + ':8082'
+$env:LENDER_FIX_ADAPTER_URL = 'http://127.0.0.1:8083'
+$env:GATEWAY_FRONTEND_ORIGIN_1 = 'http://' + $LenderIp + ':5173'
+$env:GATEWAY_FRONTEND_ORIGIN_2 = 'http://' + $LenderIp + ':5175'
+$env:GATEWAY_FRONTEND_ORIGIN_3 = 'http://' + $LenderIp + ':5176'
 
 Start-Window 'Lender market data' 'market-data-service' 'call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --spring.jpa.hibernate.ddl-auto=update"'
 Start-Window 'Lender FIX adapter' 'fix-adapter-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=lender -Dspring-boot.run.arguments="--server.address=0.0.0.0 ' + $commonKafka + ' --adapter.listen-address=0.0.0.0 --adapter.listen-port=9876 --adapter.lendora-url=http://localhost:8086 --adapter.lendora-routing-enabled=true --adapter.lendora-key=' + $LendoraKey + '"')
 Start-Window 'Lender service' 'lender-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --lendora.auth-enabled=true --lendora.auth-url=http://localhost:8086 --lendora.provisioning-key=' + $LendoraKey + ' ' + $commonKafka + ' --lender.market-data-url=http://127.0.0.1:8080 --recovery.borrower-adapter-url=http://' + $Ip + ':8082 --lender.lifecycle-url=http://127.0.0.1:8085 --lendora.borrower-institution-id=BORROWER_DEMO"')
 Start-Window 'Lendora account service' 'lendora-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --lendora.provisioning-key=' + $LendoraKey + ' --lendora.lender-url=http://127.0.0.1:8084 --lendora.borrower-url=http://' + $Ip + ':8081"')
-Start-Window 'Lendora account UI' 'lendora' ('set "VITE_AUTH_API_URL=http://' + $LenderAddress + ':8086/api/v1"& set "LENDORA_PROXY_TARGET=http://127.0.0.1:8086"& call npm run dev -- --host 0.0.0.0 --port 5176 --strictPort')
-Start-Window 'BorrowDesk' 'borrowdesk' ('set "VITE_LENDORA_API_URL=http://' + $LenderAddress + ':8086/api/v1"& set "VITE_LENDORA_URL=http://' + $LenderAddress + ':5176"& set "VITE_LENDDESK_URL=http://' + $LenderAddress + ':5175"& call npm run dev -- --host 0.0.0.0 --port 5173 --strictPort')
-Start-Window 'LendDesk' 'lenddesk' ('set "VITE_LENDORA_API_URL=http://' + $LenderAddress + ':8086/api/v1"& set "VITE_LENDORA_URL=http://' + $LenderAddress + ':5176"& set "VITE_BORROWDESK_URL=http://' + $LenderAddress + ':5173"& call npm run dev -- --host 0.0.0.0 --port 5175 --strictPort')
+Start-Window 'Lendora account UI' 'lendora' ('set "VITE_AUTH_API_URL=http://' + $LenderIp + ':8086/api/v1"& set "VITE_LENDDESK_URL=http://' + $LenderIp + ':5175"& set "VITE_BORROWDESK_URL=http://' + $LenderIp + ':5173"& set "LENDORA_PROXY_TARGET=http://127.0.0.1:8086"& call npm run dev -- --host 0.0.0.0 --port 5176 --strictPort')
+Start-Window 'BorrowDesk' 'borrowdesk' ('set "VITE_API_BASE_URL=http://' + $LenderIp + ':8090"& set "VITE_LENDORA_API_URL=http://' + $LenderIp + ':8090/api/v1"& set "VITE_LENDORA_URL=http://' + $LenderIp + ':5176"& set "VITE_LENDDESK_URL=http://' + $LenderIp + ':5175"& set "VITE_MARKET_DATA_API=http://' + $LenderIp + ':8090/market-data"& call npm run dev -- --host 0.0.0.0 --port 5173 --strictPort')
+Start-Window 'LendDesk' 'lenddesk' ('set "VITE_LENDER_API_URL=http://' + $LenderIp + ':8090/lender"& set "VITE_LENDORA_API_URL=http://' + $LenderIp + ':8090/api/v1"& set "VITE_LENDORA_URL=http://' + $LenderIp + ':5176"& set "VITE_BORROWDESK_URL=http://' + $LenderIp + ':5173"& call npm run dev -- --host 0.0.0.0 --port 5175 --strictPort')
 Start-Window 'Lifecycle service' 'lifecycle-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 ' + $commonKafka + ' --lifecycle.market-data-url=http://127.0.0.1:8080"')
+Start-Window 'API Gateway' 'api-gateway' 'call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0"'
 
 Wait-Ready 'Lender market data' { (Get-Json 8080 '/actuator/health').status -eq 'UP' }
 Wait-Ready 'Lender FIX adapter' { (Get-Json 8083 '/api/v1/adapter/status').success -eq $true }
@@ -126,12 +141,19 @@ Wait-Ready 'Lendora account service' { (Get-Json 8086 '/actuator/health').status
 Wait-Ready 'Lifecycle service' { (Get-Json 8085 '/actuator/health').status -eq 'UP' }
 Wait-Ready 'LendDesk' { try { (Invoke-WebRequest -Uri 'http://127.0.0.1:5175/' -TimeoutSec 4).StatusCode -eq 200 } catch { $false } }
 Wait-Ready 'Lendora account UI' { try { (Invoke-WebRequest -Uri 'http://127.0.0.1:5176/' -TimeoutSec 4).StatusCode -eq 200 } catch { $false } }
+Wait-Ready 'API Gateway' { (Get-Json 8090 '/actuator/health').status -eq 'UP' }
 
 Write-Host ''
-Write-Host 'Lendora account service: http://localhost:8086'
-Write-Host 'Lendora account UI:      http://localhost:5176'
-Write-Host "Shared account is reachable by borrower at http://${env:COMPUTERNAME}:8086 (use the lender IP)"
+if ($LenderIp -eq 'localhost') {
+    Write-Host 'Lendora account service: http://localhost:8086'
+    Write-Host 'Lendora account UI:      http://localhost:5176'
+} else {
+    Write-Host "Lendora account service: http://${LenderIp}:8086"
+    Write-Host "Lendora account UI:      http://${LenderIp}:5176"
+}
+Write-Host "BorrowDesk:              http://${LenderIp}:5173"
+Write-Host "LendDesk:                http://${LenderIp}:5175"
 Write-Host "Lender side started. Counterparty borrower IP: $Ip"
-Write-Host 'LendDesk: http://localhost:5175'
 Write-Host 'FIX listener: 0.0.0.0:9876'
 Write-Host "Kafka: ${KafkaIp}:9092"
+Write-Host "API Gateway:             http://${LenderIp}:8090"

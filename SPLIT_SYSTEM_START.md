@@ -15,7 +15,7 @@ The lender system hosts the centralized Lendora account service, Lendora UI, Bor
 Run the lender launcher first. It generates and stores a shared provisioning key and hosts the account service:
 
 ```cmd
-start-lender.cmd --ip <BORROWER_SYSTEM_IP> --kafka-ip <KAFKA_SYSTEM_IP>
+start-lender.cmd --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_IP> --kafka-ip <KAFKA_SYSTEM_IP>
 ```
 
 The lender launcher prints/uses the generated key. Copy the same key into the borrower command:
@@ -28,12 +28,15 @@ Lender-system URLs:
 - Lendora: `http://<LENDER_SYSTEM_IP>:5176`
 - BorrowDesk: `http://<LENDER_SYSTEM_IP>:5173`
 - LendDesk: `http://<LENDER_SYSTEM_IP>:5175`
+- API Gateway: `http://<LENDER_SYSTEM_IP>:8090`
 - Lendora account API: `http://<LENDER_SYSTEM_IP>:8086`
 
-The lender launcher starts Lendora account service `8086`, lender service `8084`, lender FIX adapter `8083`, lifecycle `8085`, market data `8080`, and all three authenticated frontends.
+The lender launcher starts API Gateway `8090`, Lendora account service `8086`, lender service `8084`, lender FIX adapter `8083`, lifecycle `8085`, market data `8080`, and all three authenticated frontends. The gateway routes lender requests locally and borrower requests to the borrower system IP.
 
 ## Borrower system
 
 The borrower launcher starts market data `8080`, borrower service `8081`, and borrower FIX adapter `8082`. It does not start a separate account database or account service.
 
 Both sides must use the same `--lendora-key` value. Both sides must also use the same Kafka broker IP through `--kafka-ip`.
+
+`--lender-ip` sets the external IP used in Lendora, BorrowDesk and LendDesk URLs. It is optional and defaults to `localhost`. Pass the lender system's LAN IP, for example `--lender-ip 10.4.4.140`, when a borrower or another computer must open the websites.
