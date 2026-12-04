@@ -114,6 +114,8 @@ spring:
                   - X-Correlation-ID
                 allow-credentials: true
                 max-age: 3600
+                allowed-origin-patterns:
+                  - "*"
 
 management:
   endpoints:
