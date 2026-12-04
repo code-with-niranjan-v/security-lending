@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if not "%~1"=="" set "KAFKA_ADVERTISED_HOST=%~1"
 cd /d "%~dp0kafka-ui-portal"
 where node >nul 2>nul
 if errorlevel 1 (

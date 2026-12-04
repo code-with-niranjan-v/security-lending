@@ -33,6 +33,7 @@ export function createConfig(env = process.env) {
   }
   if (new Set([brokerPort, controllerPort, controlPort]).size !== 3)
     throw new Error("Broker, controller, and control ports must differ.");
+  const advertisedHost = env.KAFKA_ADVERTISED_HOST || (match ? "localhost" : "0.0.0.0");
   return {
     projectRoot,
     kafkaHome,
@@ -54,7 +55,7 @@ export function createConfig(env = process.env) {
           )
         : "java"),
     heapMb: Math.min(4096, Math.max(256, Number(env.KAFKA_HEAP_MB) || 512)),
-    version: path.basename(kafkaHome).match(/-([\d.]+)$/)?.[1] || "Bundled",
+    advertisedHost,
   };
 }
 
