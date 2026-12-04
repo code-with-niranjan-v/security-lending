@@ -35,7 +35,7 @@ The lender launcher starts API Gateway `8090`, Lendora account service `8086`, l
 
 ## Borrower system
 
-The borrower launcher starts market data `8080`, borrower service `8081`, and borrower FIX adapter `8082`. It does not start a separate account database or account service.
+The borrower launcher starts borrower service `8081` and borrower FIX adapter `8082`. It does not start market data or a separate account database/account service. Borrower market-data calls go to `<LENDER_SYSTEM_IP>:8080`.
 
 Both sides must use the same `--lendora-key` value. Both sides must also use the same Kafka broker IP through `--kafka-ip`.
 

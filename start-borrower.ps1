@@ -73,6 +73,10 @@ if ([string]::IsNullOrWhiteSpace($Ip)) {
     $Ip = 'localhost'
 }
 
+if (-not (Test-Port 8080 $Ip)) {
+    throw "Central market-data service is not reachable at ${Ip}:8080. Start market data on the lender system and open port 8080."
+}
+
 $commonKafka = '--spring.kafka.bootstrap-servers=' + $KafkaIp + ':9092'
 
 if ([string]::IsNullOrWhiteSpace($LendoraKey)) {
@@ -86,11 +90,9 @@ $env:LENDORA_AUTH_ENABLED = 'true'
 $env:LENDORA_AUTH_URL = 'http://' + $Ip + ':8086'
 $env:LENDORA_ALLOWED_ORIGINS = '*'
 
-Start-Window 'Borrower market data' 'market-data-service' 'call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --spring.jpa.hibernate.ddl-auto=update"'
 Start-Window 'Borrower FIX adapter' 'fix-adapter-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=borrower -Dspring-boot.run.arguments="--server.address=0.0.0.0 ' + $commonKafka + ' --adapter.routes[0].counterparty-id=LENDER_DEMO --adapter.routes[0].target-comp-id=LENDER_DEMO --adapter.routes[0].organization-ids=1 --adapter.routes[0].host=' + $Ip + ' --adapter.routes[0].port=9876 --adapter.lendora-url=http://' + $Ip + ':8086 --adapter.lendora-routing-enabled=true --adapter.lendora-key=' + $LendoraKey + '"')
-Start-Window 'Borrower service' 'borrower-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --lendora.auth-enabled=true --lendora.auth-url=http://' + $Ip + ':8086 --lendora.provisioning-key=' + $LendoraKey + ' --lendora.allowed-origins=* --borrower.frontend-origin=* ' + $commonKafka + ' --borrower.market-data-url=http://127.0.0.1:8080 --recovery.lender-adapter-url=http://' + $Ip + ':8083 --recovery.lender-service-url=http://' + $Ip + ':8084"')
+Start-Window 'Borrower service' 'borrower-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --lendora.auth-enabled=true --lendora.auth-url=http://' + $Ip + ':8086 --lendora.provisioning-key=' + $LendoraKey + ' --lendora.allowed-origins=* --borrower.frontend-origin=* ' + $commonKafka + ' --borrower.market-data-url=http://' + $Ip + ':8080 --recovery.lender-adapter-url=http://' + $Ip + ':8083 --recovery.lender-service-url=http://' + $Ip + ':8084"')
 
-Wait-Ready 'Borrower market data' { (Get-Json 8080 '/actuator/health').status -eq 'UP' }
 Wait-Ready 'Borrower service' { (Get-Json 8081 '/actuator/health').status -eq 'UP' }
 Wait-Ready 'Borrower FIX adapter' { (Get-Json 8082 '/api/v1/adapter/status').success -eq $true }
 
@@ -98,3 +100,4 @@ Write-Host ''
 Write-Host "Borrower side started. Counterparty lender IP: $Ip"
 Write-Host "FIX target: ${Ip}:9876"
 Write-Host "Kafka: ${KafkaIp}:9092"
+Write-Host "Market data: ${Ip}:8080"
