@@ -50,4 +50,14 @@ reset-fix-session.cmd borrower
 
 Start the lender adapter and wait for it to listen, then start the borrower adapter. This resets only persisted QuickFIX/J sequence stores; it does not delete PostgreSQL databases or Kafka/outbox records. Pending application messages can then be retried through the logged-on session.
 
+## Diagnose a missing MSLA offer
+
+Run from the lender system:
+
+```cmd
+diagnose-msla.cmd <LENDER_SYSTEM_IP> <BORROWER_SYSTEM_IP>
+```
+
+Check the lender `outbound` queue for `AGREEMENT_OFFERED`, the lender `failures` list for envelope/routing errors, the lender and borrower FIX `status` for `loggedOn`, and the borrower `inbound`/`publications` queues for receipt and Kafka publication. If the lender outbound queue is empty, the lender service did not create or publish the offer outbox event; if the lender queue contains it but borrower inbound is empty, troubleshoot FIX/Kafka adapter delivery; if borrower inbound exists but publications fail, troubleshoot the borrower Kafka listener/broker.
+
 `--lender-ip` sets the external IP used in Lendora, BorrowDesk and LendDesk URLs. It is optional and defaults to `localhost`. Pass the lender system's LAN IP, for example `--lender-ip 10.4.4.140`, when a borrower or another computer must open the websites.
