@@ -6,8 +6,9 @@ param(
 $ArgumentList = @($args)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'scripts/SplitKafka.ps1')
 $Ip = ''
-$KafkaIp = 'localhost'
+$KafkaIp = ''
 $LendoraKey = $env:LENDORA_PROVISIONING_KEY
 
 for ($i = 0; $i -lt $ArgumentList.Count; $i++) {
@@ -66,18 +67,24 @@ function Start-Window([string]$Name, [string]$Folder, [string]$Command) {
 }
 
 if (-not (Test-Port 5432)) { throw 'Start PostgreSQL on port 5432 and create the borrower databases.' }
-if (-not (Test-Port 9092 $KafkaIp)) { throw "Kafka broker is not reachable at ${KafkaIp}:9092. Start Kafka or use --kafka-ip <ip>." }
 
 if ([string]::IsNullOrWhiteSpace($Ip)) {
     Write-Host 'Warning: --ip was not supplied. Borrower-side FIX and lender HTTP calls will use localhost.'
     $Ip = 'localhost'
 }
 
+if (-not (Test-Port 9876 $Ip)) {
+    throw "Lender FIX listener is not reachable at ${Ip}:9876. Start the lender system and check the firewall."
+}
+
 if (-not (Test-Port 8080 $Ip)) {
     throw "Central market-data service is not reachable at ${Ip}:8080. Start market data on the lender system and open port 8080."
 }
 
-$commonKafka = '--spring.kafka.bootstrap-servers=' + $KafkaIp + ':9092'
+if ([string]::IsNullOrWhiteSpace($KafkaIp)) { $KafkaIp = $Ip }
+$kafkaBootstrap = "${KafkaIp}:9092"
+Assert-SplitKafkaReady $kafkaBootstrap (Test-SplitHost $Ip)
+$commonKafka = "--spring.kafka.bootstrap-servers=$kafkaBootstrap"
 
 if ([string]::IsNullOrWhiteSpace($LendoraKey)) {
     throw 'Set the same --lendora-key value used by start-lender.cmd.'
@@ -94,7 +101,10 @@ Start-Window 'Borrower FIX adapter' 'fix-adapter-service' ('call mvnw.cmd spring
 Start-Window 'Borrower service' 'borrower-service' ('call mvnw.cmd spring-boot:run -Dspring-boot.run.arguments="--server.address=0.0.0.0 --lendora.auth-enabled=true --lendora.auth-url=http://' + $Ip + ':8086 --lendora.provisioning-key=' + $LendoraKey + ' --lendora.allowed-origins=* --borrower.frontend-origin=* ' + $commonKafka + ' --borrower.market-data-url=http://' + $Ip + ':8080 --recovery.lender-adapter-url=http://' + $Ip + ':8083 --recovery.lender-service-url=http://' + $Ip + ':8084"')
 
 Wait-Ready 'Borrower service' { (Get-Json 8081 '/actuator/health').status -eq 'UP' }
-Wait-Ready 'Borrower FIX adapter' { (Get-Json 8082 '/api/v1/adapter/status').success -eq $true }
+Wait-Ready 'Borrower FIX session (check lender port 9876 and adapter logs)' {
+    $status = Get-Json 8082 '/api/v1/adapter/status'
+    $status.success -eq $true -and [bool]($status.data.sessions | Where-Object { $_.loggedOn -eq $true })
+}
 
 Write-Host ''
 Write-Host "Borrower side started. Counterparty lender IP: $Ip"

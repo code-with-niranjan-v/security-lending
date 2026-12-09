@@ -6,9 +6,10 @@ param(
 $ArgumentList = @($args)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'scripts/SplitKafka.ps1')
 $Ip = ''
 $LenderIp = 'localhost'
-$KafkaIp = 'localhost'
+$KafkaIp = ''
 $LendoraKey = $env:LENDORA_PROVISIONING_KEY
 
 for ($i = 0; $i -lt $ArgumentList.Count; $i++) {
@@ -80,14 +81,16 @@ function Start-Window([string]$Name, [string]$Folder, [string]$Command) {
 }
 
 if (-not (Test-Port 5432)) { throw 'Start PostgreSQL on port 5432 and create the lender databases.' }
-if (-not (Test-Port 9092 $KafkaIp)) { throw "Kafka broker is not reachable at ${KafkaIp}:9092. Start Kafka or use --kafka-ip <ip>." }
 
 if ([string]::IsNullOrWhiteSpace($Ip)) {
     Write-Host 'Warning: --ip was not supplied. Lender-side borrower HTTP calls will use localhost.'
     $Ip = 'localhost'
 }
 
-$commonKafka = '--spring.kafka.bootstrap-servers=' + $KafkaIp + ':9092'
+if ([string]::IsNullOrWhiteSpace($KafkaIp)) { $KafkaIp = $LenderIp }
+$kafkaBootstrap = "${KafkaIp}:9092"
+Assert-SplitKafkaReady $kafkaBootstrap (Test-SplitHost $Ip)
+$commonKafka = "--spring.kafka.bootstrap-servers=$kafkaBootstrap"
 
 if ([string]::IsNullOrWhiteSpace($LendoraKey)) {
     $keyDirectory = Join-Path $PSScriptRoot 'runtime'

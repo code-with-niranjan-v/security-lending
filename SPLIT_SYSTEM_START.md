@@ -7,8 +7,9 @@ The lender system hosts the centralized Lendora account service, Lendora UI, Bor
 - Start PostgreSQL on port `5432` on both systems.
 - Create `lendora_db` and all lender databases on the lender system.
 - Create all borrower databases on the borrower system.
-- Start one shared Kafka broker and expose it on port `9092`.
-- Open Windows Firewall ports `8080`-`8086`, `5173`-`5176`, `9876`, and Kafka `9092`.
+- Start one shared Kafka broker and expose it on port `9092`. Set its advertised address to the broker machine's LAN IP or a hostname both machines can resolve.
+- For the bundled broker, launch `kafka-ui-portal\start-portal.cmd <KAFKA_SYSTEM_IP>` on the Kafka machine. Start the broker in the portal and create the lending topics using the lending preset. If the broker was already running with a different advertised address, restart the broker after relaunching the portal.
+- Allow the required service ports through Windows Firewall on the hosts running them, including gateway `8090`, FIX `9876`, and Kafka `9092`.
 
 ## Lender system
 
@@ -37,7 +38,9 @@ The lender launcher starts API Gateway `8090`, Lendora account service `8086`, l
 
 The borrower launcher starts borrower service `8081` and borrower FIX adapter `8082`. It does not start market data or a separate account database/account service. Borrower market-data calls go to `<LENDER_SYSTEM_IP>:8080`.
 
-Both sides must use the same `--lendora-key` value. Both sides must also use the same Kafka broker IP through `--kafka-ip`.
+Both sides must use the same `--lendora-key` value and connect to the same Kafka cluster. When Kafka runs on the lender machine and you supply its LAN IP with `--lender-ip`, you can omit `--kafka-ip` on both sides. The lender defaults to `--lender-ip` and the borrower defaults to its lender peer (`--ip`). If Kafka is on a separate machine, pass its address to both scripts with `--kafka-ip`.
+
+Before starting services, both scripts read Kafka metadata, check the advertised broker endpoints, and verify that the core lending topics exist and have partition leaders. Compare the printed cluster IDs if you suspect the systems are using different brokers. The borrower launcher also waits for the FIX session to log on before reporting readiness.
 
 ## FIX sequence mismatch recovery
 
