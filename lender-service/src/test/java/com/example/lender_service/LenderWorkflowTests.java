@@ -1351,6 +1351,37 @@ class LenderWorkflowTests {
   }
 
   @Test
+  void borrowerPartialAndFullReturnsSettleAndReleaseCashOnClose() {
+    var lender = organization();
+    var borrower = connection(lender);
+    var loan = activeLoan(lender, borrower, security("100"), true);
+    long loanReference = loan.getBorrowerLoanId();
+    command(lender, "RETURN_REQUESTED", 501, 10, new ReturnCommand(loanReference, 40, 0));
+    var partial = returns.findByConnectionIdAndBorrowerReturnId(borrower.getId(), 501L).orElseThrow();
+    loanService.returnDecision(lender.getId(), partial.getId(), true, "PARTIAL-CUSTODY");
+    assertEquals(60, loan.getOutstandingQuantity());
+    assertEquals("POSTED", positions.findByLoanId(loan.getId()).get(0).getStatus());
+
+    command(lender, "RETURN_REQUESTED", 502, 10, new ReturnCommand(loanReference, 60, 0));
+    var last = returns.findByConnectionIdAndBorrowerReturnId(borrower.getId(), 502L).orElseThrow();
+    loanService.returnDecision(lender.getId(), last.getId(), true, "FINAL-CUSTODY");
+    assertEquals(0, loan.getOutstandingQuantity());
+    assertEquals("CLOSED", loan.getStatus());
+    assertEquals("RELEASED", positions.findByLoanId(loan.getId()).get(0).getStatus());
+
+    var confirmations = events.findAll().stream()
+        .filter(row -> row.getOrganizationId().equals(lender.getId()) && "lender.confirmations.v1".equals(row.getTopic()))
+        .map(row -> json.tree(row.getPayload()))
+        .toList();
+    assertTrue(confirmations.stream().anyMatch(row ->
+        row.path("type").asText().equals("RETURN_SETTLED") && row.path("referenceId").asLong() == 502
+            && row.path("data").path("reference").asText().equals("FINAL-CUSTODY")));
+    assertTrue(confirmations.stream().anyMatch(row ->
+        row.path("type").asText().equals("COLLATERAL_RELEASED") && row.path("version").asLong() == 2
+            && row.path("data").path("cashAmount").decimalValue().compareTo(bd("11000")) == 0));
+  }
+
+  @Test
   void lenderAgreementSummaryReturnsBorrowerContextAndStatus() {
     var o = organization();
     var c = connection(o);
