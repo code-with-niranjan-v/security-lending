@@ -82,7 +82,7 @@ the lender-side lending topic preset.
 set "VERSION2_FIX_COUNTERPARTY_ID=<LENDER_CONNECTION_EXTERNAL_ID>"
 set "VERSION2_FIX_ORGANIZATION_ID=<LENDER_CONNECTION_BORROWER_ORG_ID>"
 set "VERSION2_FIX_COMP_ID=VERSION2_BORROWER"
-start-lender.cmd --version2-borrower --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_IP>
+start-version2-lender.cmd --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_IP>
 ```
 
 In this mode the lender uses `localhost:9092` by default and starts LendDesk
