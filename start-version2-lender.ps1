@@ -2,13 +2,20 @@ param([ValidateRange(10, 1800)][int]$StartupTimeoutSeconds = 240)
 
 $ErrorActionPreference = 'Stop'
 
+$examplePath = Join-Path $PSScriptRoot 'config/version2-lender.example.psd1'
 $configPath = Join-Path $PSScriptRoot 'config/version2-lender.psd1'
 if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config/version2-lender.example.psd1') -Destination $configPath
-    throw "Created $configPath. Fill in the machine addresses and borrower connection once, then rerun start-version2-lender.cmd."
+    Copy-Item -LiteralPath $examplePath -Destination $configPath
+    throw "Created $configPath. Fill in BorrowerHost and LenderHost once, then rerun start-version2-lender.cmd."
 }
 
+$defaults = Import-PowerShellDataFile -LiteralPath $examplePath
 $config = Import-PowerShellDataFile -LiteralPath $configPath
+foreach ($name in 'BorrowerConnectionExternalId', 'BorrowerOrganizationId', 'BorrowerFixCompId', 'KafkaHost') {
+    if ([string]::IsNullOrWhiteSpace($config[$name])) {
+        $config[$name] = $defaults[$name]
+    }
+}
 foreach ($name in 'BorrowerHost', 'LenderHost', 'KafkaHost') {
     if ($config[$name] -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]*$') {
         throw "Set $name to an IPv4 address or hostname in $configPath."

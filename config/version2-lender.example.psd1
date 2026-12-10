@@ -1,8 +1,8 @@
 @{
     BorrowerHost = ''
     LenderHost = ''
-    BorrowerConnectionExternalId = ''
-    BorrowerOrganizationId = ''
+    BorrowerConnectionExternalId = 'BORROWER_DEMO'
+    BorrowerOrganizationId = '1'
     BorrowerFixCompId = 'VERSION2_BORROWER'
     KafkaHost = 'localhost'
 }

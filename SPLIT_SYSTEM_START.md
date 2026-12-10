@@ -79,11 +79,15 @@ On the lender machine, run from the Lendora checkout in Windows Command Prompt.
 start-version2-lender.cmd
 ```
 
-The first run creates `config/version2-lender.psd1`. Fill in the borrower
-and lender machine addresses, and copy the external ID and borrower
-organization ID from the registered lender-side borrower connection.
-The configured FIX CompID must match the borrower adapter's sender CompID.
-Rerun the same command after saving the file.
+The first run creates `config/version2-lender.psd1`. Fill in `BorrowerHost`
+and `LenderHost`, then rerun the same command. Blank or omitted settings use
+the demo borrower connection `BORROWER_DEMO`, borrower organization ID `1`,
+FIX CompID `VERSION2_BORROWER`, and local Kafka.
+
+If the registered borrower connection has different IDs, override them in
+the config. The borrower YAML's `organization-id` must match the lender-side
+borrower organization ID, and the FIX CompID must match the borrower
+adapter's sender CompID.
 
 In this mode the lender uses `localhost:9092` by default and starts LendDesk
 and the lender backends. The Version 2 repo provides its own borrower UI.
