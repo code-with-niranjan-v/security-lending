@@ -1319,6 +1319,38 @@ class LenderWorkflowTests {
   }
 
   @Test
+  void version2LoanApprovalPublishesBeforeSettlement() {
+    var o = organization();
+    var c = connection(o);
+    long security = security("100");
+    inventory.create(o.getId(), new InventoryRequest(security, 1000, "Custody"));
+    agreement(o, c, 0, true);
+    reservation(o, c, security, 100);
+    var loan = pendingLoan(o, c, 100);
+    var position = positions.findByLoanId(loan.getId()).get(0);
+
+    org.springframework.test.util.ReflectionTestUtils.setField(loanService, "version2LoanApprovalEvents", true);
+    try {
+      loanService.decide(o.getId(), loan.getId(), true, "Approved");
+    } finally {
+      org.springframework.test.util.ReflectionTestUtils.setField(loanService, "version2LoanApprovalEvents", false);
+    }
+    assertEquals("APPROVED_PENDING_SETTLEMENT", loan.getStatus());
+    collateral.confirm(o.getId(), position.getId(), "CASH");
+    loanService.settle(o.getId(), loan.getId(), "SETTLED");
+
+    var confirmations = events.findAll().stream()
+        .filter(row -> row.getOrganizationId().equals(o.getId()) && "lender.confirmations.v1".equals(row.getTopic()))
+        .map(row -> json.tree(row.getPayload()))
+        .filter(row -> row.path("referenceId").asLong() == loan.getBorrowerLoanId())
+        .toList();
+    assertTrue(confirmations.stream().anyMatch(row ->
+        row.path("type").asText().equals("LOAN_APPROVED") && row.path("version").asLong() == 1));
+    assertTrue(confirmations.stream().anyMatch(row ->
+        row.path("type").asText().equals("LOAN_SETTLED") && row.path("version").asLong() == 2));
+  }
+
+  @Test
   void lenderAgreementSummaryReturnsBorrowerContextAndStatus() {
     var o = organization();
     var c = connection(o);

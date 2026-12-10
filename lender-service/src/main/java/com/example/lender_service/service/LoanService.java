@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,9 @@ public class LoanService {
   private final RecallService recalls;
   private final MarginCallService marginCalls;
   private final Clock clock;
+
+  @Value("${lender.version2-loan-approval-events:false}")
+  private boolean version2LoanApprovalEvents;
 
   public BigDecimal exposure(long mslaId) {
     BigDecimal value = BigDecimal.ZERO;
@@ -55,6 +59,11 @@ public class LoanService {
           exposure(a.getId()).add(requested).compareTo(a.getCreditLimit()) <= 0,
           "MSLA credit limit exceeded");
       l.setStatus("APPROVED_PENDING_SETTLEMENT");
+      if (version2LoanApprovalEvents) {
+        events.confirm(
+            found(connections.findById(l.getConnectionId())),
+            "LOAN_APPROVED", "loan", l.getBorrowerLoanId(), Map.of("quantity", l.getQuantity()));
+      }
     } else {
       for (var p : positions.findByLoanId(id))
         require(

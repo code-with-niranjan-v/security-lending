@@ -88,4 +88,7 @@ start-version2-lender.cmd --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_I
 In this mode the lender uses `localhost:9092` by default and starts LendDesk
 and the lender backends. The Version 2 repo provides its own borrower UI.
 Follow `LENDORA_LOCATE_INTEGRATION.md` in Version 2 for the borrower adapter
-profile, mapping, and launch command.
+profile, mapping, and launch command. This lender launcher also sends a
+`LOAN_APPROVED` confirmation before settlement so the Version 2 borrower
+can show both stages. A LendDesk operator confirms receipt of cash collateral
+before settling the loan.

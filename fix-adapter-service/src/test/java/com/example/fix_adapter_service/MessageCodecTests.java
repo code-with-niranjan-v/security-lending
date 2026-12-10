@@ -115,4 +115,17 @@ class MessageCodecTests {
         }
         assertTrue(dictionary.isRequiredField("U1",FixMessageCodec.PAYLOAD));assertTrue(dictionary.isRequiredField("U3",FixMessageCodec.PAYLOAD_HASH));
     }
+    @Test void version2LoanApprovalIsAcceptedInBothAdapterDirections() {
+        var lender = properties(AdapterSide.LENDER);
+        var borrower = properties(AdapterSide.BORROWER);
+        var payload = confirmation("loan-approved").replace("LOCATE_APPROVED", "LOAN_APPROVED");
+        var sent = new EnvelopeService(lender, new RouteService(lender), JSON).outbound(payload).orElseThrow();
+        var envelope = sent.envelope();
+        var routes = new RouteService(borrower);
+        var received = new EnvelopeService(borrower, routes, JSON).inbound(
+            new com.example.fix_adapter_service.dto.DecodedFixMessage(
+                envelope.kind(), envelope.eventId(), envelope.payloadHash(), envelope.payload()),
+            routes.sessionKeys().get(0));
+        assertEquals("LOAN_APPROVED", received.envelope().eventType());
+    }
 }
