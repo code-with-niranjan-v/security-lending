@@ -64,3 +64,28 @@ diagnose-msla.cmd <LENDER_SYSTEM_IP> <BORROWER_SYSTEM_IP>
 Check the lender `outbound` queue for `AGREEMENT_OFFERED`, the lender `failures` list for envelope/routing errors, the lender and borrower FIX `status` for `loggedOn`, and the borrower `inbound`/`publications` queues for receipt and Kafka publication. If the lender outbound queue is empty, the lender service did not create or publish the offer outbox event; if the lender queue contains it but borrower inbound is empty, troubleshoot FIX/Kafka adapter delivery; if borrower inbound exists but publications fail, troubleshoot the borrower Kafka listener/broker.
 
 `--lender-ip` sets the external IP used in Lendora, BorrowDesk and LendDesk URLs. It is optional and defaults to `localhost`. Pass the lender system's LAN IP, for example `--lender-ip 10.4.4.140`, when a borrower or another computer must open the websites.
+
+## Lendora lender with a Version 2 borrower
+
+Use `integration/version2-borrower-fix` here and `integration/lendora-lender-fix`
+in Security-lending-version2. Start each side's Kafka locally and provision
+its topics. The FIX acceptor on TCP `9876` is the cross-machine connection.
+Use a dedicated borrower connection and an active agreement with a mapped
+borrower MSLA ID.
+
+On the lender machine, set the external ID and borrower organization ID from
+the lender's borrower connection. The FIX CompID must match the borrower
+adapter's configured sender CompID. Keep the usual Lendora account setup and
+the lender-side lending topic preset.
+
+```cmd
+set "VERSION2_FIX_COUNTERPARTY_ID=<LENDER_CONNECTION_EXTERNAL_ID>"
+set "VERSION2_FIX_ORGANIZATION_ID=<LENDER_CONNECTION_BORROWER_ORG_ID>"
+set "VERSION2_FIX_COMP_ID=VERSION2_BORROWER"
+start-lender.cmd --version2-borrower --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_IP>
+```
+
+In this mode the lender uses `localhost:9092` by default and starts LendDesk
+and the lender backends. The Version 2 repo provides its own borrower UI.
+Follow `LENDORA_LOCATE_INTEGRATION.md` in Version 2 for the borrower adapter
+profile, mapping, and launch command.

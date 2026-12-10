@@ -24,20 +24,27 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Actual embedded Kafka plus actual TCP FIX sessions. No transport, broker or persistence mocks. */
 class LiveBridgeIntegrationTests {
     @TempDir Path directory;
-    @Test void roundTripAcrossRealFixAndKafkaSurvivesBorrowerRestart() throws Exception {
-        var broker=new EmbeddedKafkaKraftBroker(1,1,"borrower.commands.v1","lender.commands.v1","lender.confirmations.v1","borrower.confirmations.v1","borrower.commands.v1.DLT","lender.confirmations.v1.DLT");
-        broker.brokerProperties(Map.of("auto.create.topics.enable","false","num.network.threads","2","num.io.threads","2"));
+    @Test void roundTripAcrossSeparateKafkaBrokersSurvivesBorrowerRestart() throws Exception {
+        var borrowerBroker = new EmbeddedKafkaKraftBroker(
+            1, 1, "borrower.commands.v1", "borrower.confirmations.v1", "borrower.commands.v1.DLT");
+        var lenderBroker = new EmbeddedKafkaKraftBroker(
+            1, 1, "lender.commands.v1", "lender.confirmations.v1", "lender.confirmations.v1.DLT");
+        var brokerProperties = Map.of(
+            "auto.create.topics.enable", "false", "num.network.threads", "2", "num.io.threads", "2");
+        borrowerBroker.brokerProperties(brokerProperties);
+        lenderBroker.brokerProperties(brokerProperties);
         ConfigurableApplicationContext borrower=null,lender=null;Consumer<String,String> lenderObserver=null,borrowerObserver=null,rejectedObserver=null;
         String database=UUID.randomUUID().toString().replace("-","");int port;
         try(var socket=new ServerSocket(0)){port=socket.getLocalPort();}
-        broker.afterPropertiesSet();
+        borrowerBroker.afterPropertiesSet();
         try {
-            lender=start("LENDER",broker.getBrokersAsString(),port,database);
-            borrower=start("BORROWER",broker.getBrokersAsString(),port,database);
+            lenderBroker.afterPropertiesSet();
+            lender=start("LENDER",lenderBroker.getBrokersAsString(),port,database);
+            borrower=start("BORROWER",borrowerBroker.getBrokersAsString(),port,database);
             var firstBorrower=borrower;var lenderContext=lender;
             waitFor(()->firstBorrower.getBean(FixEngineService.class).sessions().get(0).loggedOn() && lenderContext.getBean(FixEngineService.class).sessions().get(0).loggedOn(),"Both FIX sessions must log on");
-            lenderObserver=observer(broker,"observe-lender-"+database,"lender.commands.v1");borrowerObserver=observer(broker,"observe-borrower-"+database,"borrower.confirmations.v1");
-            rejectedObserver=observer(broker,"observe-rejected-"+database,"borrower.commands.v1.DLT");
+            lenderObserver=observer(lenderBroker,"observe-lender-"+database,"lender.commands.v1");borrowerObserver=observer(borrowerBroker,"observe-borrower-"+database,"borrower.confirmations.v1");
+            rejectedObserver=observer(borrowerBroker,"observe-rejected-"+database,"borrower.commands.v1.DLT");
             String commandId="wire-command-"+database,body=MessageCodecTests.command(commandId);
             template(borrower).send("borrower.commands.v1","1",body).get(10,TimeUnit.SECONDS);
             var command=KafkaTestUtils.getSingleRecord(lenderObserver,"lender.commands.v1",Duration.ofSeconds(30));
@@ -52,7 +59,7 @@ class LiveBridgeIntegrationTests {
             waitFor(()->lenderContext.getBean(OutboundMessageRepository.class).findByEventId(confirmationId).map(m->m.getState()==DeliveryState.ACKNOWLEDGED).orElse(false),"Lender must receive the confirmation transport receipt");
             int sequence=borrower.getBean(FixEngineService.class).sessions().get(0).nextSenderSequence();
             borrower.close();borrower=null;
-            borrower=start("BORROWER",broker.getBrokersAsString(),port,database);var restarted=borrower;
+            borrower=start("BORROWER",borrowerBroker.getBrokersAsString(),port,database);var restarted=borrower;
             waitFor(()->restarted.getBean(FixEngineService.class).sessions().get(0).loggedOn(),"Borrower FIX session must reconnect after restart");
             assertTrue(borrower.getBean(FixEngineService.class).sessions().get(0).nextSenderSequence()>=sequence,"FIX sequence numbers must survive restart");
             // Replaying the original Kafka event after restart must not recreate a delivery.
@@ -69,7 +76,7 @@ class LiveBridgeIntegrationTests {
             assertEquals(2,borrower.getBean(OutboundMessageRepository.class).count());
         } finally {
             if(rejectedObserver!=null)rejectedObserver.close();if(lenderObserver!=null)lenderObserver.close();if(borrowerObserver!=null)borrowerObserver.close();
-            if(borrower!=null)borrower.close();if(lender!=null)lender.close();broker.destroy();
+            if(borrower!=null)borrower.close();if(lender!=null)lender.close();lenderBroker.destroy();borrowerBroker.destroy();
         }
     }
     @Test void registeredMslaOfferAndAcceptanceCrossRealFixAndKafka() throws Exception {
