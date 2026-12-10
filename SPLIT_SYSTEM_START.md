@@ -73,17 +73,17 @@ its topics. The FIX acceptor on TCP `9876` is the cross-machine connection.
 Use a dedicated borrower connection and an active agreement with a mapped
 borrower MSLA ID.
 
-On the lender machine, set the external ID and borrower organization ID from
-the lender's borrower connection. The FIX CompID must match the borrower
-adapter's configured sender CompID. Keep the usual Lendora account setup and
-the lender-side lending topic preset.
+On the lender machine, run from the Lendora checkout in Windows Command Prompt.
 
 ```cmd
-set "VERSION2_FIX_COUNTERPARTY_ID=<LENDER_CONNECTION_EXTERNAL_ID>"
-set "VERSION2_FIX_ORGANIZATION_ID=<LENDER_CONNECTION_BORROWER_ORG_ID>"
-set "VERSION2_FIX_COMP_ID=VERSION2_BORROWER"
-start-version2-lender.cmd --ip <BORROWER_SYSTEM_IP> --lender-ip <LENDER_SYSTEM_IP>
+start-version2-lender.cmd
 ```
+
+The first run creates `config/version2-lender.psd1`. Fill in the borrower
+and lender machine addresses, and copy the external ID and borrower
+organization ID from the registered lender-side borrower connection.
+The configured FIX CompID must match the borrower adapter's sender CompID.
+Rerun the same command after saving the file.
 
 In this mode the lender uses `localhost:9092` by default and starts LendDesk
 and the lender backends. The Version 2 repo provides its own borrower UI.

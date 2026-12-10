@@ -13,3 +13,6 @@ replay_pid*
 **/runtime/
 
 # Application properties are intentionally version controlled.
+
+# Machine-specific Version 2 integration settings.
+/config/version2-lender.psd1
