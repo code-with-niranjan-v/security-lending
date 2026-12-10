@@ -2059,6 +2059,63 @@ class LenderWorkflowTests {
   }
 
   @Test
+  void failedEventOnAnotherTopicDoesNotBlockSameKey() {
+    String key = "topic-isolation-" + UUID.randomUUID();
+    Instant now = Instant.now();
+    var failedOrganization = organization();
+    var offerOrganization = organization();
+    var failed = new OutboxEvent();
+    failed.setOrganizationId(failedOrganization.getId());
+    failed.setEventId(UUID.randomUUID().toString());
+    failed.setTopic("lender.lifecycle.events.v1");
+    failed.setPartitionKey(key);
+    failed.setPayload("{\"type\":\"VALUATION_REPORTED\"}");
+    failed.setStatus("FAILED");
+    failed.setPublished(false);
+    failed.setWsSent(true);
+    failed.setAttempts(20);
+    failed.setLastError("KafkaException: Send failed");
+    failed.setNextAttemptAt(now);
+    failed.setCreatedAt(now);
+    events.saveAndFlush(failed);
+
+    var offer = new OutboxEvent();
+    offer.setOrganizationId(offerOrganization.getId());
+    offer.setEventId(UUID.randomUUID().toString());
+    offer.setTopic("lender.confirmations.v1");
+    offer.setPartitionKey(key);
+    offer.setPayload("{\"type\":\"AGREEMENT_OFFERED\"}");
+    offer.setStatus("PENDING");
+    offer.setPublished(false);
+    offer.setWsSent(true);
+    offer.setAttempts(0);
+    offer.setNextAttemptAt(now);
+    offer.setCreatedAt(now);
+    events.saveAndFlush(offer);
+
+    var confirmationPartition = new OutboxPartition(
+      "lender.confirmations.v1",
+      key
+    );
+    assertTrue(events.pendingPartitions(true).contains(confirmationPartition));
+    var confirmationHead = events.lockHead(
+      confirmationPartition.topic(),
+      confirmationPartition.partitionKey(),
+      true,
+      org.springframework.data.domain.PageRequest.of(0, 1)
+    );
+    assertEquals(offer.getId(), confirmationHead.get(0).getId());
+
+    var lifecycleHead = events.lockHead(
+      "lender.lifecycle.events.v1",
+      key,
+      true,
+      org.springframework.data.domain.PageRequest.of(0, 1)
+    );
+    assertEquals(failed.getId(), lifecycleHead.get(0).getId());
+  }
+
+  @Test
   void ownerRequestRetriesIgnoreObjectOrderButCannotChangeTargetLoan() {
     var o = organization();
     var c = connection(o);

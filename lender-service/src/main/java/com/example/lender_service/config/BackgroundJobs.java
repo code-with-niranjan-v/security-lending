@@ -22,11 +22,16 @@ public class BackgroundJobs {
 
   @Scheduled(fixedDelayString = "${lender.outbox-poll-ms:1000}")
   public void publish() {
-    for (var key : outbox.pending())
+    for (var partition : outbox.pending())
       try {
-        outbox.publishNext(key);
+        outbox.publishNext(partition);
       } catch (Exception e) {
-        log.warn("Outbox partition {} remains pending: {}", key, e.getMessage());
+        log.warn(
+          "Outbox topic {} partition {} remains pending: {}",
+          partition.topic(),
+          partition.partitionKey(),
+          e.getMessage()
+        );
       }
   }
 

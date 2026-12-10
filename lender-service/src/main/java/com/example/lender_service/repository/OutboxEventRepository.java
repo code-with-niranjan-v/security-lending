@@ -17,17 +17,18 @@ public interface OutboxEventRepository
   Optional<OutboxEvent> findByIdAndOrganizationId(Long id, Long organizationId);
 
   @Query(
-    "select distinct e.partitionKey from OutboxEvent e where e.status<>'CLOSED' and (e.wsSent=false or" +
+    "select distinct new com.example.lender_service.repository.OutboxPartition(e.topic,e.partitionKey) from OutboxEvent e where e.status<>'CLOSED' and (e.wsSent=false or" +
       " (:kafkaEnabled=true and e.published=false))"
   )
-  List<String> pendingPartitions(boolean kafkaEnabled);
+  List<OutboxPartition> pendingPartitions(boolean kafkaEnabled);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
-    "select e from OutboxEvent e where e.partitionKey=:key and e.status<>'CLOSED' and (e.wsSent=false or" +
+    "select e from OutboxEvent e where e.topic=:topic and e.partitionKey=:key and e.status<>'CLOSED' and (e.wsSent=false or" +
       " (:kafkaEnabled=true and e.published=false)) order by e.id"
   )
   List<OutboxEvent> lockHead(
+    String topic,
     String key,
     boolean kafkaEnabled,
     Pageable pageable

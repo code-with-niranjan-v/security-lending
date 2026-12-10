@@ -8,7 +8,7 @@ The lender system hosts the centralized Lendora account service, Lendora UI, Bor
 - Create `lendora_db` and all lender databases on the lender system.
 - Create all borrower databases on the borrower system.
 - Start one shared Kafka broker and expose it on port `9092`. Set its advertised address to the broker machine's LAN IP or a hostname both machines can resolve.
-- For the bundled broker, launch `kafka-ui-portal\start-portal.cmd <KAFKA_SYSTEM_IP>` on the Kafka machine. Start the broker in the portal and create the lending topics using the lending preset. If the broker was already running with a different advertised address, restart the broker after relaunching the portal.
+- For the bundled broker, launch `kafka-ui-portal\start-portal.cmd <KAFKA_SYSTEM_IP>` on the Kafka machine. Start the broker in the portal and create the lending topics using the lending preset. If the broker was already running with a different advertised address, restart the broker after  relaunching the portal.
 - Allow the required service ports through Windows Firewall on the hosts running them, including gateway `8090`, FIX `9876`, and Kafka `9092`.
 
 ## Lender system

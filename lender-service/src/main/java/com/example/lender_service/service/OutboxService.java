@@ -1,6 +1,7 @@
 package com.example.lender_service.service;
 
 import com.example.lender_service.repository.OutboxEventRepository;
+import com.example.lender_service.repository.OutboxPartition;
 import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -41,13 +42,18 @@ public class OutboxService {
     this.enabled = enabled;
   }
 
-  public List<String> pending() {
+  public List<OutboxPartition> pending() {
     return outbox.pendingPartitions(enabled);
   }
 
   @Transactional
-  public void publishNext(String key) {
-    var pending = outbox.lockHead(key, enabled, PageRequest.of(0, 1));
+  public void publishNext(OutboxPartition partition) {
+    var pending = outbox.lockHead(
+      partition.topic(),
+      partition.partitionKey(),
+      enabled,
+      PageRequest.of(0, 1)
+    );
     if (pending.isEmpty()) return;
     var event = pending.get(0);
     if (

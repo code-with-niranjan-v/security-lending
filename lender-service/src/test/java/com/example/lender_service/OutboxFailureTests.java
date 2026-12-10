@@ -46,14 +46,14 @@ class OutboxFailureTests {
     event.setPayload("original");
     event.setPartitionKey("7");
     event.setNextAttemptAt(Instant.EPOCH);
-    when(db.lockHead(eq("7"), eq(true), any())).thenReturn(List.of(event));
+    when(db.lockHead(eq("commands"), eq("7"), eq(true), any())).thenReturn(List.of(event));
     when(kafka.send("commands", "7", "original")).thenReturn(
       CompletableFuture.failedFuture(new IllegalStateException("broker down"))
     );
-    service.publishNext("7");
+    service.publishNext(new OutboxPartition("commands", "7"));
     assertEquals("FAILED", event.getStatus());
     assertEquals(2, event.getAttempts());
-    service.publishNext("7");
+    service.publishNext(new OutboxPartition("commands", "7"));
     verify(notes, times(1)).save(any(Notification.class));
     verify(kafka, times(1)).send("commands", "7", "original");
   }
@@ -87,11 +87,11 @@ class OutboxFailureTests {
     event.setPartitionKey("7");
     event.setNextAttemptAt(Instant.EPOCH);
     event.setPayload("{\"type\":\"VALUATION_REQUESTED\",\"referenceId\":9}");
-    when(db.lockHead(eq("7"), eq(true), any())).thenReturn(List.of(event));
+    when(db.lockHead(eq("lender.lifecycle.commands.v1"), eq("7"), eq(true), any())).thenReturn(List.of(event));
     when(kafka.send(event.getTopic(), "7", event.getPayload())).thenReturn(
       CompletableFuture.failedFuture(new IllegalStateException("Kafka down"))
     );
-    service.publishNext("7");
+    service.publishNext(new OutboxPartition("lender.lifecycle.commands.v1", "7"));
     assertEquals("FAILED", event.getStatus());
     verify(query).setParameter("org", 7L);
     verify(query).setParameter("id", 9L);
