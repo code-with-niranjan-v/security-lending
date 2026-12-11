@@ -28,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 class LenderWorkflowTests {
   @Autowired DirectoryService directory;
+  @Autowired BorrowerConnectionRepository connectionsForMapping;
   @Autowired InventoryService inventory;
   @Autowired MarketService market;
   @Autowired BorrowerCommandService commands;
@@ -1316,6 +1317,28 @@ class LenderWorkflowTests {
     assertEquals(100, inventory.position(o.getId(), s).getLoanedQuantity());
     assertEquals(0, inventory.position(o.getId(), s).getReservedQuantity());
     assertEquals("ACTIVE", loan.getStatus());
+  }
+
+  @Test
+  void version2MappingUsesTheConfiguredBorrowerAndRejectsOtherHosts() throws Exception {
+    var lender = organization();
+    var borrower = connection(lender);
+    var agreement = agreement(lender, borrower, 0, true);
+    long security = 900001;
+    market.register(new SecurityRequest(security, "TEST", "NSE", "Test equity", "INE002A01018", "INR"));
+    inventory.create(lender.getId(), new InventoryRequest(security, 1000, "Custody"));
+    var controller = new com.example.lender_service.controller.Version2MappingController(
+        "192.0.2.20", "BORROWER_DEMO", "VERSION2_BORROWER", 1,
+        connectionsForMapping, organizations, agreements, stock, securityMasterForScreenTest, Clock.systemUTC());
+    var request = new org.springframework.mock.web.MockHttpServletRequest();
+    request.setRemoteAddr("192.0.2.99");
+    assertEquals(403, assertThrows(ResponseStatusException.class, () -> controller.mapping(request))
+        .getStatusCode().value());
+    request.setRemoteAddr("192.0.2.20");
+    var mapping = controller.mapping(request);
+    assertEquals(agreement.getBorrowerMslaId(), mapping.mslaId());
+    assertEquals(lender.getExternalId(), mapping.lenderExternalId());
+    assertEquals(security, mapping.securities().get("INE002A01018").lenderId());
   }
 
   @Test

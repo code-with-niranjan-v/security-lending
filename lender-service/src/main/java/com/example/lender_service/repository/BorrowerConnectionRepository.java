@@ -14,4 +14,7 @@ public interface BorrowerConnectionRepository extends JpaRepository<BorrowerConn
       Long organizationId, String externalId, Long borrowerOrganizationId);
 
   List<BorrowerConnection> findByOrganizationId(Long organizationId);
+
+  List<BorrowerConnection> findByExternalIdAndBorrowerOrganizationIdAndActiveTrue(
+      String externalId, Long borrowerOrganizationId);
 }

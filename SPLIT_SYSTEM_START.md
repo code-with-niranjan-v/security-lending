@@ -97,3 +97,9 @@ profile, mapping, and launch command. This lender launcher also sends a
 `LOAN_APPROVED` confirmation before settlement so the Version 2 borrower
 can show both stages. A LendDesk operator confirms receipt of cash collateral
 before settling the loan.
+
+The borrower launcher fetches the automatic mapping directly on lender HTTP
+port `8084`. The endpoint is enabled by `start-version2-lender.cmd` and
+accepts requests only from the configured borrower address. It requires
+one active matching borrower connection, one effective MSLA with a borrower
+MSLA ID, and inventory with unique ISINs in one currency.
