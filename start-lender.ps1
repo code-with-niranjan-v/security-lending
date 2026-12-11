@@ -135,9 +135,10 @@ $env:GATEWAY_FRONTEND_ORIGIN_4 = '*'
 
 $fixPeer = ' --adapter.routes[0].counterparty-id=BORROWER_DEMO --adapter.routes[0].target-comp-id=BORROWER_DEMO --adapter.routes[0].organization-ids=1'
 if ($Version2Borrower) {
-    $counterparty = $env:VERSION2_FIX_COUNTERPARTY_ID
-    $compId = $env:VERSION2_FIX_COMP_ID
-    $organizationId = $env:VERSION2_FIX_ORGANIZATION_ID
+    $defaults = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'config/version2-lender.example.psd1')
+    $counterparty = if ($env:VERSION2_FIX_COUNTERPARTY_ID) { $env:VERSION2_FIX_COUNTERPARTY_ID } else { $defaults.BorrowerConnectionExternalId }
+    $compId = if ($env:VERSION2_FIX_COMP_ID) { $env:VERSION2_FIX_COMP_ID } else { $defaults.BorrowerFixCompId }
+    $organizationId = if ($env:VERSION2_FIX_ORGANIZATION_ID) { $env:VERSION2_FIX_ORGANIZATION_ID } else { $defaults.BorrowerOrganizationId }
     if ($counterparty -notmatch '^[A-Za-z0-9_.:-]+$' -or $compId -notmatch '^[A-Za-z0-9_.-]{1,64}$' -or $organizationId -notmatch '^[1-9][0-9]*$') {
         throw 'Set VERSION2_FIX_COUNTERPARTY_ID, VERSION2_FIX_COMP_ID and VERSION2_FIX_ORGANIZATION_ID for the registered borrower connection.'
     }
