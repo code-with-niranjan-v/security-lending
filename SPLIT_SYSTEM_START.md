@@ -103,3 +103,9 @@ port `8084`. The endpoint is enabled by `start-version2-lender.cmd` and
 accepts requests only from the configured borrower address. It requires
 one active matching borrower connection, one effective MSLA with a borrower
 MSLA ID, and inventory with unique ISINs in one currency.
+
+With the Version 2 launcher running, **Add borrower** in LendDesk reads the
+Version 2 borrower directory directly on the configured borrower host's TCP
+port `8082`. Signing up in Version 2 makes the organization available in the
+picker. Selecting it links the organization to the configured FIX route.
+Create and activate an MSLA separately before starting the lending workflow.

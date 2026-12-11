@@ -61,7 +61,7 @@ public class Version2MappingController {
 
   public record Security(long lenderId, String symbol, String name, String assetType) {}
   public record Mapping(long organizationId, String lenderExternalId, String borrowerFixCompId,
-                        long mslaId, String mslaReference,
+                        String borrowerReference, long mslaId, String mslaReference,
                         LocalDate effectiveDate, LocalDate expiryDate, String currency,
                         Map<String, Security> securities) {}
 
@@ -74,7 +74,9 @@ public class Version2MappingController {
     }
 
     var matching = connections.findByExternalIdAndBorrowerOrganizationIdAndActiveTrue(counterparty, borrowerOrganization);
-    var connection = only(matching, "Expected one active lender connection for this Version 2 borrower");
+    var linked = matching.stream().filter(row -> row.getVersion2OrganizationReference() != null).toList();
+    var connection = only(linked.isEmpty() ? matching : linked,
+        "Expected one active lender connection for this Version 2 borrower");
     var organization = organizations.findById(connection.getOrganizationId()).orElseThrow();
     var today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")));
     var active = agreements.findByOrganizationIdAndConnectionId(organization.getId(), connection.getId()).stream()
@@ -96,7 +98,8 @@ public class Version2MappingController {
           new Security(row.getId(), row.getSymbol(), row.getName(), "EQUITY"));
       if (previous != null) throw conflict("Multiple lender securities share ISIN " + row.getIsin());
     }
-    return new Mapping(borrowerOrganization, organization.getExternalId(), borrowerFixCompId, agreement.getBorrowerMslaId(),
+    return new Mapping(borrowerOrganization, organization.getExternalId(), borrowerFixCompId,
+        connection.getVersion2OrganizationReference(), agreement.getBorrowerMslaId(),
         agreement.getNumber(), agreement.getEffectiveDate(), agreement.getExpiryDate(), currency, entries);
   }
 

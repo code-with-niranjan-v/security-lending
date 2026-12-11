@@ -24,11 +24,13 @@ export default function BorrowerDirectoryPicker({
   const scope = `${organizationId}:${revision}`;
   useEffect(() => {
     const controller = new AbortController();
-    lenderGet(
-      `/api/v1/organizations/${organizationId}/borrower-directory`,
-      controller.signal,
-    )
-      .then((data) => {
+    let pollTimer;
+    async function load() {
+      try {
+        const data = await lenderGet(
+          `/api/v1/organizations/${organizationId}/borrower-directory`,
+          controller.signal,
+        );
         if (controller.signal.aborted) return;
         if (!Array.isArray(data.content))
           throw new Error("The borrower directory response could not be read.");
@@ -36,6 +38,7 @@ export default function BorrowerDirectoryPicker({
           scope,
           rows: data.content,
           totalRegistered: data.totalRegistered,
+          source: data.source,
           error: "",
         });
         setSelectedId((current) =>
@@ -43,12 +46,17 @@ export default function BorrowerDirectoryPicker({
             ? current
             : null,
         );
-      })
-      .catch((e) => {
+        if (data.source === "VERSION2") pollTimer = setTimeout(load, 5000);
+      } catch (e) {
         if (!controller.signal.aborted)
           setState({ scope, rows: [], totalRegistered: 0, error: e.message });
-      });
-    return () => controller.abort();
+      }
+    }
+    load();
+    return () => {
+      clearTimeout(pollTimer);
+      controller.abort();
+    };
   }, [organizationId, scope]);
   useEffect(() => {
     if (!onClose) return;
@@ -196,7 +204,7 @@ export default function BorrowerDirectoryPicker({
                   <tr>
                     <th aria-label="Select borrower" />
                     <th>Borrower organization</th>
-                    <th>Registration number</th>
+                    <th>{state.source === "VERSION2" ? "Organization reference" : "Registration number"}</th>
                     <th>Country</th>
                     <th>Currency</th>
                   </tr>
@@ -244,8 +252,12 @@ export default function BorrowerDirectoryPicker({
                         {state.rows.length
                           ? "No borrowers match your search."
                           : state.totalRegistered
-                            ? "All registered borrowers are already connected."
-                            : "No registered borrowers are available yet. Borrowers need to complete Lendora signup first."}
+                            ? state.source === "VERSION2"
+                              ? "A borrower is already connected on this Version 2 FIX route."
+                              : "All registered borrowers are already connected."
+                            : state.source === "VERSION2"
+                              ? "Create an account in Version 2 Borrower to see it here."
+                              : "No registered borrowers are available yet. Borrowers need to complete Lendora signup first."}
                       </td>
                     </tr>
                   )}

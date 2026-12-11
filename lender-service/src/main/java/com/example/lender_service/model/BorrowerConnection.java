@@ -26,11 +26,23 @@ public class BorrowerConnection {
   @Column(name = "borrower_organization_id", nullable = false)
   private Long borrowerOrganizationId;
 
+  @Column(name = "version2_organization_reference", length = 80)
+  private String version2OrganizationReference;
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  @Column(name = "version2_route_key", length = 121)
+  private String version2RouteKey;
+
   @Column(name = "name", nullable = false, length = 160)
   private String name;
 
   @Column(name = "active", nullable = false)
   private Boolean active;
+
+  public void linkVersion2(String reference) {
+    this.version2OrganizationReference = reference;
+    this.version2RouteKey = externalId + "|" + borrowerOrganizationId;
+  }
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
