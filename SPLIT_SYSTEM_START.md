@@ -108,4 +108,6 @@ With the Version 2 launcher running, **Add borrower** in LendDesk reads the
 Version 2 borrower directory directly on the configured borrower host's TCP
 port `8082`. Signing up in Version 2 makes the organization available in the
 picker. Selecting it links the organization to the configured FIX route.
-Create and activate an MSLA separately before starting the lending workflow.
+Send the MSLA offer from LendDesk. Restart Version 2 to review and accept the
+offer over FIX. Once the agreement is active and lender inventory is available,
+restart the borrower to load the active lending workspace.

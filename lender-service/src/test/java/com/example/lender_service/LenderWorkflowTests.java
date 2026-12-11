@@ -1329,7 +1329,7 @@ class LenderWorkflowTests {
     inventory.create(lender.getId(), new InventoryRequest(security, 1000, "Custody"));
     var controller = new com.example.lender_service.controller.Version2MappingController(
         "192.0.2.20", "BORROWER_DEMO", "VERSION2_BORROWER", 1,
-        connectionsForMapping, organizations, agreements, stock, securityMasterForScreenTest, Clock.systemUTC());
+        connectionsForMapping, organizations, agreements, stock, securityMasterForScreenTest, Clock.systemUTC(), json);
     var request = new org.springframework.mock.web.MockHttpServletRequest();
     request.setRemoteAddr("192.0.2.99");
     assertEquals(403, assertThrows(ResponseStatusException.class, () -> controller.mapping(request))
@@ -1339,6 +1339,31 @@ class LenderWorkflowTests {
     assertEquals(agreement.getBorrowerMslaId(), mapping.mslaId());
     assertEquals(lender.getExternalId(), mapping.lenderExternalId());
     assertEquals(security, mapping.securities().get("INE002A01018").lenderId());
+  }
+
+  @Test
+  void version2MappingExposesOfferBeforeAcceptanceAndInventory() throws Exception {
+    var lender = organization();
+    var borrower = connection(lender);
+    var today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+    var offer = agreementService.offer(lender.getId(), new AgreementOfferRequest(
+        borrower.getId(), "VERSION2-OFFER", today, today.plusYears(1), bd("100000"),
+        bd("0.03"), bd("0.01"), bd("1.05"), "MONTHLY", 365, true, 24, 48,
+        List.of(new RuleRequest("CASH", null, BigDecimal.ZERO)), "AT_CLOSE"));
+    var controller = new com.example.lender_service.controller.Version2MappingController(
+        "192.0.2.20", "BORROWER_DEMO", "VERSION2_BORROWER", 1,
+        connectionsForMapping, organizations, agreements, stock, securityMasterForScreenTest,
+        Clock.systemUTC(), json);
+    var request = new org.springframework.mock.web.MockHttpServletRequest();
+    request.setRemoteAddr("192.0.2.20");
+    var pending = controller.mapping(request);
+    assertEquals(offer.getId(), pending.offeredAgreementId());
+    assertEquals("VERSION2-OFFER", pending.offerTerms().path("number").asText());
+    assertTrue(pending.securities().isEmpty());
+
+    command(lender, "AGREEMENT_ACCEPTED", offer.getId(), offer.getId(), Map.of("lenderAgreementId", offer.getId()));
+    assertEquals("ACTIVE", offer.getStatus());
+    assertEquals(offer.getId(), offer.getBorrowerMslaId());
   }
 
   @Test

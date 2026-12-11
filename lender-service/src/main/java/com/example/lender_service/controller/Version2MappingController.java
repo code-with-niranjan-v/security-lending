@@ -1,6 +1,8 @@
 package com.example.lender_service.controller;
 
 import com.example.lender_service.model.Msla;
+import com.example.lender_service.service.JsonService;
+import tools.jackson.databind.JsonNode;
 import com.example.lender_service.repository.BorrowerConnectionRepository;
 import com.example.lender_service.repository.InventoryPositionRepository;
 import com.example.lender_service.repository.MslaRepository;
@@ -38,6 +40,7 @@ public class Version2MappingController {
   private final InventoryPositionRepository inventory;
   private final SecurityMasterRepository securities;
   private final Clock clock;
+  private final JsonService json;
 
   public Version2MappingController(
       @Value("${lender.version2-mapping.borrower-host}") String borrowerHost,
@@ -46,7 +49,7 @@ public class Version2MappingController {
       @Value("${lender.version2-mapping.organization-id}") long borrowerOrganization,
       BorrowerConnectionRepository connections, OrganizationRepository organizations,
       MslaRepository agreements, InventoryPositionRepository inventory,
-      SecurityMasterRepository securities, Clock clock) throws UnknownHostException {
+      SecurityMasterRepository securities, Clock clock, JsonService json) throws UnknownHostException {
     this.borrowerAddresses = InetAddress.getAllByName(borrowerHost);
     this.counterparty = counterparty;
     this.borrowerFixCompId = borrowerFixCompId;
@@ -57,13 +60,14 @@ public class Version2MappingController {
     this.inventory = inventory;
     this.securities = securities;
     this.clock = clock;
+    this.json = json;
   }
 
   public record Security(long lenderId, String symbol, String name, String assetType) {}
   public record Mapping(long organizationId, String lenderExternalId, String borrowerFixCompId,
                         String borrowerReference, long mslaId, String mslaReference,
                         LocalDate effectiveDate, LocalDate expiryDate, String currency,
-                        Map<String, Security> securities) {}
+                        Map<String, Security> securities, Long offeredAgreementId, JsonNode offerTerms) {}
 
   @GetMapping("/internal/version2/locate-mapping")
   @Transactional(readOnly = true)
@@ -79,10 +83,20 @@ public class Version2MappingController {
         "Expected one active lender connection for this Version 2 borrower");
     var organization = organizations.findById(connection.getOrganizationId()).orElseThrow();
     var today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")));
-    var active = agreements.findByOrganizationIdAndConnectionId(organization.getId(), connection.getId()).stream()
+    var all = agreements.findByOrganizationIdAndConnectionId(organization.getId(), connection.getId());
+    var active = all.stream()
         .filter(row -> "ACTIVE".equals(row.getStatus()) && row.getBorrowerMslaId() != null
             && !row.getEffectiveDate().isAfter(today) && !row.getExpiryDate().isBefore(today))
         .toList();
+    if (active.isEmpty()) {
+      var offers = all.stream().filter(row ->
+          "OFFERED".equals(row.getStatus()) && !row.getExpiryDate().isBefore(today)).toList();
+      var offer = only(offers, "Expected one MSLA offer or active agreement");
+      return new Mapping(borrowerOrganization, organization.getExternalId(), borrowerFixCompId,
+          connection.getVersion2OrganizationReference(), offer.getId(), offer.getNumber(),
+          offer.getEffectiveDate(), offer.getExpiryDate(), "INR", Map.of(),
+          offer.getId(), json.tree(offer.getTerms()));
+    }
     Msla agreement = only(active, "Expected one effective MSLA with a borrower MSLA ID");
 
     var securityIds = inventory.findByOrganizationId(organization.getId(), Pageable.unpaged()).stream()
@@ -100,7 +114,7 @@ public class Version2MappingController {
     }
     return new Mapping(borrowerOrganization, organization.getExternalId(), borrowerFixCompId,
         connection.getVersion2OrganizationReference(), agreement.getBorrowerMslaId(),
-        agreement.getNumber(), agreement.getEffectiveDate(), agreement.getExpiryDate(), currency, entries);
+        agreement.getNumber(), agreement.getEffectiveDate(), agreement.getExpiryDate(), currency, entries, null, null);
   }
 
   private <T> T only(List<T> values, String message) {
