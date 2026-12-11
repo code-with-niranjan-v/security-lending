@@ -79,8 +79,9 @@ On the lender machine, run from the Lendora checkout in Windows Command Prompt.
 start-version2-lender.cmd
 ```
 
-The first run creates `config/version2-lender.psd1`. Fill in `BorrowerHost`
-and `LenderHost`, then rerun the same command. Blank or omitted settings use
+The branch includes `config/version2-lender.psd1` with lender host
+`10.4.0.138` and borrower host `10.4.0.185`. Update those addresses if the
+machines change. Blank or omitted FIX and Kafka settings use
 the demo borrower connection `BORROWER_DEMO`, borrower organization ID `1`,
 FIX CompID `VERSION2_BORROWER`, and local Kafka.
 
